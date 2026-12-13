@@ -6,7 +6,7 @@ import SceneGrid from './components/SceneGrid.tsx';
 import AudioPanel from './components/AudioPanel.tsx';
 
 export default function App() {
-  const { state, connect, disconnect, actions } = useObs();
+  const { state, visibleAudio, connect, disconnect, actions } = useObs();
   const [started, setStarted] = useState(false);
 
   // Auto-connect with the saved password.
@@ -57,7 +57,7 @@ export default function App() {
 
       <ControlBar state={state} actions={actions} />
       <SceneGrid state={state} actions={actions} />
-      <AudioPanel audio={state.audio} onToggle={actions.toggleMute} />
+      <AudioPanel audio={visibleAudio} onToggle={actions.toggleMute} />
     </div>
   );
 }

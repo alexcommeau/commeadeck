@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import OBSWebSocket, { EventSubscription, OBSWebSocketError } from 'obs-websocket-js/json';
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error';
@@ -6,6 +6,8 @@ export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error';
 export interface AudioInput {
   name: string;
   muted: boolean;
+  /** Global audio device (Settings → Audio in OBS): present in every scene. */
+  global: boolean;
 }
 
 export interface ObsState {
@@ -20,7 +22,16 @@ export interface ObsState {
   streamStartedAt?: number;
   recording: boolean;
   recordStartedAt?: number;
+  /** Every audio capture input in OBS. */
   audio: AudioInput[];
+  /** Sources used by the program scene, nested scenes and groups included. */
+  programSources: string[];
+}
+
+interface SceneItem {
+  sourceName: string;
+  sourceType?: string;
+  isGroup?: boolean | null;
 }
 
 const PASSWORD_KEY = 'commeadeck.password';
@@ -35,6 +46,7 @@ const initialState: ObsState = {
   streaming: false,
   recording: false,
   audio: [],
+  programSources: [],
 };
 
 function obsUrl() {
@@ -59,6 +71,36 @@ export function useObs() {
   const retryDelay = useRef(1000);
   const retryTimer = useRef<number | undefined>(undefined);
 
+  const programRef = useRef<string | undefined>(undefined);
+  const sourcesRequest = useRef(0);
+
+  // Collects every source of a scene, walking into nested scenes and groups.
+  const loadProgramSources = useCallback(
+    async (sceneName: string | undefined) => {
+      programRef.current = sceneName;
+      const request = ++sourcesRequest.current;
+      if (!sceneName) return patch({ programSources: [] });
+      const found = new Set<string>();
+      const visited = new Set<string>();
+      const walk = async (name: string, isGroup: boolean) => {
+        if (visited.has(name)) return;
+        visited.add(name);
+        const { sceneItems } = isGroup
+          ? await obs.call('GetGroupSceneItemList', { sceneName: name })
+          : await obs.call('GetSceneItemList', { sceneName: name });
+        for (const item of sceneItems as unknown as SceneItem[]) {
+          found.add(item.sourceName);
+          if (item.isGroup) await walk(item.sourceName, true);
+          else if (item.sourceType === 'OBS_SOURCE_TYPE_SCENE') await walk(item.sourceName, false);
+        }
+      };
+      await walk(sceneName, false);
+      // Ignore the result if the program scene changed in the meantime.
+      if (request === sourcesRequest.current) patch({ programSources: [...found] });
+    },
+    [obs, patch],
+  );
+
   const loadScenes = useCallback(async () => {
     const res = await obs.call('GetSceneList');
     // OBS returns scenes bottom-to-top; reverse to match the OBS UI order.
@@ -68,7 +110,8 @@ export function useObs() {
       programScene: res.currentProgramSceneName,
       previewScene: res.currentPreviewSceneName || undefined,
     });
-  }, [obs, patch]);
+    await loadProgramSources(res.currentProgramSceneName);
+  }, [obs, patch, loadProgramSources]);
 
   const loadAudio = useCallback(async () => {
     const [{ inputs }, special] = await Promise.all([obs.call('GetInputList'), obs.call('GetSpecialInputs')]);
@@ -79,7 +122,7 @@ export function useObs() {
     const audio = await Promise.all(
       names.map(async (name) => {
         const { inputMuted } = await obs.call('GetInputMute', { inputName: name });
-        return { name, muted: inputMuted };
+        return { name, muted: inputMuted, global: specialNames.has(name) };
       }),
     );
     patch({ audio });
@@ -143,15 +186,24 @@ export function useObs() {
       retryDelay.current = Math.min(retryDelay.current * 2, 5000);
     };
 
+    // Refreshes triggered by events: a failure (e.g. a scene deleted meanwhile) must not crash the app.
+    const quiet = (p: Promise<unknown>) => void p.catch((e) => console.warn('[obs]', e));
+    const reloadProgramSources = () => quiet(loadProgramSources(programRef.current));
+
     const handlers = {
       ConnectionClosed: onClosed,
-      CurrentProgramSceneChanged: ({ sceneName }: { sceneName: string }) => patch({ programScene: sceneName }),
+      CurrentProgramSceneChanged: ({ sceneName }: { sceneName: string }) => {
+        patch({ programScene: sceneName });
+        quiet(loadProgramSources(sceneName));
+      },
       CurrentPreviewSceneChanged: ({ sceneName }: { sceneName: string }) => patch({ previewScene: sceneName }),
-      SceneListChanged: () => void loadScenes(),
-      SceneNameChanged: () => void loadScenes(),
+      SceneListChanged: () => quiet(loadScenes()),
+      SceneNameChanged: () => quiet(loadScenes()),
+      SceneItemCreated: reloadProgramSources,
+      SceneItemRemoved: reloadProgramSources,
       StudioModeStateChanged: ({ studioModeEnabled }: { studioModeEnabled: boolean }) => {
         patch({ studioMode: studioModeEnabled });
-        if (studioModeEnabled) void loadScenes();
+        if (studioModeEnabled) quiet(loadScenes());
       },
       StreamStateChanged: ({ outputActive }: { outputActive: boolean }) =>
         setState((s) => ({
@@ -170,16 +222,19 @@ export function useObs() {
           ...s,
           audio: s.audio.map((a) => (a.name === inputName ? { ...a, muted: inputMuted } : a)),
         })),
-      InputCreated: () => void loadAudio(),
-      InputRemoved: () => void loadAudio(),
-      InputNameChanged: () => void loadAudio(),
+      InputCreated: () => quiet(loadAudio()),
+      InputRemoved: () => quiet(loadAudio()),
+      InputNameChanged: () => {
+        quiet(loadAudio());
+        reloadProgramSources();
+      },
     } as const;
 
     for (const [ev, fn] of Object.entries(handlers)) obs.on(ev as never, fn as never);
     return () => {
       for (const [ev, fn] of Object.entries(handlers)) obs.off(ev as never, fn as never);
     };
-  }, [obs, patch, doConnect, loadScenes, loadAudio]);
+  }, [obs, patch, doConnect, loadScenes, loadAudio, loadProgramSources]);
 
   // iOS suspends the page when the phone sleeps: reconnect as soon as it comes back.
   useEffect(() => {
@@ -238,5 +293,11 @@ export function useObs() {
     toggleMute: (inputName: string) => run(() => obs.call('ToggleInputMute', { inputName })),
   };
 
-  return { state, connect, disconnect, actions };
+  // Same rule as the OBS mixer: global devices + audio sources of the scene on air.
+  const visibleAudio = useMemo(() => {
+    const inScene = new Set(state.programSources);
+    return state.audio.filter((a) => a.global || inScene.has(a.name));
+  }, [state.audio, state.programSources]);
+
+  return { state, visibleAudio, connect, disconnect, actions };
 }

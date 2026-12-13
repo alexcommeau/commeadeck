@@ -85,7 +85,7 @@ Le point en haut à gauche indique l'état de la connexion : vert = connecté, o
 | **Rec** | Démarre ou arrête l'enregistrement, avec la durée. |
 | **Studio** | Active ou désactive le Studio mode d'OBS. |
 | **Scènes** | Un appui passe la scène à l'antenne (cadre rouge **PROGRAM**). En Studio mode, l'appui place la scène en **PREVIEW** (cadre vert) : le bouton vert **Transition** l'envoie ensuite à l'antenne. |
-| **Audio** | Coupe ou rétablit le son d'une source. Une source coupée est encadrée en rouge 🔇. |
+| **Audio** | Coupe ou rétablit le son d'une source. Une source coupée est encadrée en rouge 🔇. Comme dans le mélangeur d'OBS, seules les sources de la scène à l'antenne (y compris ses scènes imbriquées et ses groupes) et les périphériques audio globaux (Audio du bureau, Mic/Aux) sont affichés. La liste change avec la scène. |
 | **Déconnecter** | Oublie le mot de passe et revient à l'écran de connexion. |
 
 ## Dépannage
@@ -94,7 +94,7 @@ Le point en haut à gauche indique l'état de la connexion : vert = connecté, o
 - **« OBS injoignable »** : OBS n'est pas lancé, ou le serveur WebSocket n'est pas activé (étape 2).
 - **« Mot de passe incorrect »** : recopie le mot de passe depuis OBS (étape 2, point 5).
 - **L'adresse du PC a changé** (après un redémarrage de la box, par exemple) : relance `npm start`, note la nouvelle adresse Réseau, puis refais l'étape 5. Pour éviter ça, tu peux réserver une adresse IP fixe pour ton PC dans l'interface de ta box.
-- **Une source audio n'apparaît pas** : seules les sources de capture audio sont listées (micro, son du bureau, capture audio d'application). Les sources vidéo avec du son, comme une source média, n'apparaissent pas.
+- **Une source audio n'apparaît pas** : elle n'est pas dans la scène à l'antenne. Sinon, ce n'est pas une source de capture audio : seuls les micros, le son du bureau et les captures audio d'application sont listés. Les sources vidéo avec du son, comme une source média, n'apparaissent pas.
 
 ## Fonctionnement
 
