@@ -9,6 +9,7 @@ interface Props {
 
 export default function ConnectScreen({ status, error, onConnect }: Props) {
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
   return (
     <form
       className="connect"
@@ -23,13 +24,27 @@ export default function ConnectScreen({ status, error, onConnect }: Props) {
         <br />
         <small>(OBS → Outils → Paramètres du serveur WebSocket)</small>
       </p>
-      <input
-        type="password"
-        autoComplete="current-password"
-        placeholder="Mot de passe (vide si désactivé)"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
+      <div className="password">
+        <input
+          type={visible ? 'text' : 'password'}
+          autoComplete="current-password"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="Mot de passe (vide si désactivé)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <button
+          type="button"
+          className="password__toggle"
+          aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+          aria-pressed={visible}
+          onClick={() => setVisible((v) => !v)}
+        >
+          {visible ? 'Masquer' : 'Afficher'}
+        </button>
+      </div>
       <button className="btn btn--primary" type="submit" disabled={status === 'connecting'}>
         {status === 'connecting' ? 'Connexion…' : 'Se connecter'}
       </button>

@@ -147,3 +147,19 @@ html, body {
 }
 .muted { color: var(--muted); margin: 0; }
 .error { color: var(--live); margin: 0; }
+
+.password { position: relative; display: flex; }
+.password input { flex: 1; min-width: 0; padding-right: 96px; }
+.password__toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--surface-2);
+  color: var(--text);
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 14px;
+}
