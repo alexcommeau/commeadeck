@@ -42,8 +42,8 @@ Le serveur compile l'app, puis affiche ses adresses :
 
 ```
 CommeaDeck prêt — OBS relayé depuis ws://127.0.0.1:4455
-  Local :   http://localhost:3000
-  Réseau :  http://192.168.1.183:3000
+  Local :   http://localhost:3455
+  Réseau :  http://192.168.1.183:3455
 ```
 
 Note l'adresse **Réseau** qui commence par `192.168.` : c'est celle de ton PC sur le réseau local.
@@ -55,7 +55,7 @@ Au premier lancement, Windows peut afficher une fenêtre « Pare-feu Windows Def
 Si la fenêtre n'apparaît pas et que l'iPhone n'arrive pas à charger la page, ouvre un PowerShell **en administrateur** et lance :
 
 ```powershell
-New-NetFirewallRule -DisplayName "CommeaDeck" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "CommeaDeck" -Direction Inbound -Protocol TCP -LocalPort 3455 -Action Allow -Profile Private
 ```
 
 Vérifie aussi que ta connexion Wi-Fi ou Ethernet est en profil **Privé** dans Windows : Paramètres → Réseau et Internet → ta connexion → Type de profil réseau.
@@ -63,7 +63,7 @@ Vérifie aussi que ta connexion Wi-Fi ou Ethernet est en profil **Privé** dans 
 ### Étape 5 : installer l'app sur l'iPhone
 
 1. Ouvre **Safari** sur l'iPhone (pas Chrome : seul Safari peut ajouter une app à l'écran d'accueil sur iOS).
-2. Tape l'adresse **Réseau** notée à l'étape 3, par exemple `http://192.168.1.183:3000`.
+2. Tape l'adresse **Réseau** notée à l'étape 3, par exemple `http://192.168.1.183:3455`.
 3. Touche le bouton **Partager** (le carré avec une flèche vers le haut).
 4. Choisis **Sur l'écran d'accueil**, puis **Ajouter**.
 5. Ouvre **CommeaDeck** depuis l'icône : l'app s'affiche en plein écran, sans la barre de Safari.
@@ -90,7 +90,7 @@ Le point en haut à gauche indique l'état de la connexion : vert = connecté, o
 
 ## Dépannage
 
-- **La page ne charge pas sur l'iPhone.** Vérifie que l'iPhone est sur le même Wi-Fi que le PC (pas en 4G/5G), que `npm start` tourne toujours, et que le pare-feu autorise le port 3000 (étape 4).
+- **La page ne charge pas sur l'iPhone.** Vérifie que l'iPhone est sur le même Wi-Fi que le PC (pas en 4G/5G), que `npm start` tourne toujours, et que le pare-feu autorise le port 3455 (étape 4).
 - **« OBS injoignable »** : OBS n'est pas lancé, ou le serveur WebSocket n'est pas activé (étape 2).
 - **« Mot de passe incorrect »** : recopie le mot de passe depuis OBS (étape 2, point 5).
 - **L'adresse du PC a changé** (après un redémarrage de la box, par exemple) : relance `npm start`, note la nouvelle adresse Réseau, puis refais l'étape 5. Pour éviter ça, tu peux réserver une adresse IP fixe pour ton PC dans l'interface de ta box.
@@ -101,7 +101,7 @@ Le point en haut à gauche indique l'état de la connexion : vert = connecté, o
 Une page servie en HTTPS ne peut pas ouvrir le WebSocket non chiffré d'OBS. Le petit serveur Node (`server/index.ts`) sert donc l'app en HTTP sur le réseau local. Il relaie aussi `/obs` vers `ws://127.0.0.1:4455`. Le port d'OBS n'a ainsi pas besoin d'être exposé sur le réseau.
 
 Variables d'environnement :
-- `PORT` : 3000 par défaut ;
+- `PORT` : 3455 par défaut ;
 - `OBS_URL` : `ws://127.0.0.1:4455` par défaut.
 
 ## Développement
